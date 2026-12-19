@@ -19,7 +19,7 @@ class Config:
 
 def load_config(path: str) -> Config:
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8-sig") as f:  # tolera el BOM que añade PowerShell 5.1
             data = json.load(f)
     except (OSError, ValueError):
         raise ConfigError("No se pudo leer la configuración (falta o JSON mal formado).") from None

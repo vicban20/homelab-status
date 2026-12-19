@@ -42,6 +42,15 @@ class LoadConfigTests(unittest.TestCase):
             with self.assertRaises(ConfigError):
                 load_config(path)
 
+    def test_reads_config_saved_with_utf8_bom(self):
+        # PowerShell 5.1 guarda JSON con BOM (Set-Content -Encoding UTF8).
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "config.json")
+            data = {"port": 8081, "interval_seconds": 10, "services": {name: {} for name in SERVICES}}
+            with open(path, "wb") as f:
+                f.write(b"\xef\xbb\xbf" + json.dumps(data).encode("utf-8"))
+            self.assertEqual(load_config(path).port, 8081)
+
     def test_reads_utf8_path_and_content(self):
         with tempfile.TemporaryDirectory(prefix="Ñandú-") as d:
             data = {
