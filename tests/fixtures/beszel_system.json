@@ -1,0 +1,18 @@
+{
+  "page": 1,
+  "perPage": 1,
+  "totalItems": 1,
+  "items": [
+    {
+      "id": "abc123def456ghi",
+      "name": "Equipo de ejemplo",
+      "status": "up",
+      "info": {
+        "cpu": 12.34,
+        "mp": 41.26,
+        "dp": 28.9,
+        "dt": 47.2
+      }
+    }
+  ]
+}
