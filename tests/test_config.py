@@ -9,6 +9,20 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SERVICES = {"immich", "jellyfin", "beszel", "adguard", "tailscale"}
 
 
+def valid_services():
+    return {
+        "immich": {"url": "http://127.0.0.1:2283/p", "expect": "pong"},
+        "jellyfin": {"url": "http://127.0.0.1:8096/h", "expect": "Healthy"},
+        "beszel": {"url": "http://127.0.0.1:8090/h", "expect": "healthy"},
+        "adguard": {"dns_server": "x", "dns_name": "example.com"},
+        "tailscale": {"exe": "tailscale"},
+    }
+
+
+def valid_beszel():
+    return {"url": "http://127.0.0.1:8090", "email": "a@b.c", "password": "p", "system_name": "s"}
+
+
 def _write(directory, name, text):
     path = os.path.join(directory, name)
     with open(path, "w", encoding="utf-8") as f:
@@ -42,11 +56,59 @@ class LoadConfigTests(unittest.TestCase):
             with self.assertRaises(ConfigError):
                 load_config(path)
 
+    def _load(self, **overrides):
+        data = {"port": 8081, "interval_seconds": 10, "services": valid_services(), "beszel": valid_beszel()}
+        data.update(overrides)
+        with tempfile.TemporaryDirectory() as d:
+            return load_config(_write(d, "c.json", json.dumps(data)))
+
+    def test_valid_config_loads(self):
+        self.assertEqual(self._load().beszel["system_name"], "s")
+
+    def test_service_without_required_fields_raises(self):
+        services = valid_services()
+        services["immich"] = {}
+        with self.assertRaises(ConfigError):
+            self._load(services=services)
+
+    def test_service_set_to_null_raises(self):
+        services = valid_services()
+        services["adguard"] = None
+        with self.assertRaises(ConfigError):
+            self._load(services=services)
+
+    def test_service_field_with_wrong_type_raises(self):
+        services = valid_services()
+        services["tailscale"] = {"exe": 5}
+        with self.assertRaises(ConfigError):
+            self._load(services=services)
+
+    def test_incomplete_beszel_section_raises(self):
+        with self.assertRaises(ConfigError):
+            self._load(beszel={"url": "http://127.0.0.1:8090", "email": "a@b.c"})
+
+    def test_beszel_section_is_optional(self):
+        self.assertIsNone(self._load(beszel=None).beszel)
+
+    def test_port_out_of_range_raises(self):
+        for bad in (0, 70000, -1):
+            with self.subTest(port=bad):
+                with self.assertRaises(ConfigError):
+                    self._load(port=bad)
+
+    def test_error_message_names_the_field_but_not_its_value(self):
+        services = valid_services()
+        services["immich"] = {"url": "http://SECRETO.interno", "expect": 5}
+        with self.assertRaises(ConfigError) as ctx:
+            self._load(services=services)
+        self.assertIn("immich", str(ctx.exception))
+        self.assertNotIn("SECRETO", str(ctx.exception))
+
     def test_reads_config_saved_with_utf8_bom(self):
         # PowerShell 5.1 guarda JSON con BOM (Set-Content -Encoding UTF8).
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "config.json")
-            data = {"port": 8081, "interval_seconds": 10, "services": {name: {} for name in SERVICES}}
+            data = {"port": 8081, "interval_seconds": 10, "services": valid_services()}
             with open(path, "wb") as f:
                 f.write(b"\xef\xbb\xbf" + json.dumps(data).encode("utf-8"))
             self.assertEqual(load_config(path).port, 8081)
@@ -56,7 +118,7 @@ class LoadConfigTests(unittest.TestCase):
             data = {
                 "port": 8081,
                 "interval_seconds": 10,
-                "services": {name: {} for name in SERVICES},
+                "services": valid_services(),
                 "beszel": {"url": "http://127.0.0.1:8090", "email": "a@b.c",
                            "password": "contraseña", "system_name": "Mini PC ñ"},
             }

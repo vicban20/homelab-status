@@ -5,25 +5,14 @@ import random
 import socket
 import struct
 import subprocess
-import urllib.error
-import urllib.request
 
-# Sin proxies del sistema: todas las comprobaciones son locales.
-_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-_MAX_BODY = 65536
+from homelab_status.net import fetch_ok
 
 
 def check_http(url: str, expect: str, timeout: float = 3.0) -> bool:
-    """True solo si responde 200 y `expect` aparece en el cuerpo."""
+    """True solo si responde 200 y `expect` aparece en el cuerpo, todo dentro de `timeout` segundos."""
     try:
-        with _OPENER.open(url, timeout=timeout) as resp:
-            if resp.status != 200:
-                return False
-            body = resp.read(_MAX_BODY).decode("utf-8", errors="replace")
-        return expect in body
-    except urllib.error.HTTPError as err:
-        err.close()
-        return False
+        return expect in fetch_ok(url, timeout).decode("utf-8", errors="replace")
     except Exception:
         return False
 

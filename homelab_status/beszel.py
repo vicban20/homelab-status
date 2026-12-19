@@ -3,8 +3,8 @@ import json
 import urllib.parse
 import urllib.request
 
-# Sin proxies del sistema: Beszel está en la propia máquina.
-_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+from homelab_status.net import fetch_ok
+
 _MAX_BODY = 1_000_000
 
 
@@ -31,8 +31,7 @@ def to_public_metrics(info: dict) -> dict:
 
 
 def _request_json(req: urllib.request.Request, timeout: float) -> dict:
-    with _OPENER.open(req, timeout=timeout) as resp:
-        return json.loads(resp.read(_MAX_BODY).decode("utf-8"))
+    return json.loads(fetch_ok(req, timeout, _MAX_BODY).decode("utf-8"))
 
 
 def fetch_metrics(base_url: str, email: str, password: str, system_name: str, timeout: float = 3.0) -> dict | None:

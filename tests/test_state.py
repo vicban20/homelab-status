@@ -45,6 +45,18 @@ class StatusStateTests(unittest.TestCase):
         state.refresh()
         self.assertLess(time.monotonic() - start, 1.5)
 
+    def test_refresh_returns_by_round_timeout_when_a_check_hangs(self):
+        checkers = all_ok()
+        checkers["jellyfin"] = slow(3)
+        state = StatusState(make_config(), checkers=checkers, metrics_fn=lambda: METRICS, round_timeout=0.5)
+        start = time.monotonic()
+        state.refresh()
+        self.assertLess(time.monotonic() - start, 1.5)
+        by_id = {s["id"]: s["ok"] for s in state.snapshot()["services"]}
+        self.assertFalse(by_id["jellyfin"])
+        self.assertTrue(by_id["immich"])
+        self.assertEqual(state.snapshot()["metrics"], METRICS)
+
     def test_refresh_survives_check_that_raises(self):
         checkers = all_ok()
 

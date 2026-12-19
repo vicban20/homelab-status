@@ -87,14 +87,14 @@
     elBannerText.textContent = text;
   }
 
-  function renderServices(list) {
+  function renderServices(list, checking) {
     elServices.replaceChildren();
     list.forEach(function (s) {
-      var card = el("div", "card " + (s.ok ? "ok" : "bad"));
+      var card = el("div", checking ? "card wait" : "card " + (s.ok ? "ok" : "bad"));
       card.appendChild(el("span", "name", s.name));
       var state = el("span", "state");
       state.appendChild(el("span", "dot"));
-      state.appendChild(el("span", "", s.ok ? "En marcha" : "Caído"));
+      state.appendChild(el("span", "", checking ? "Comprobando…" : (s.ok ? "En marcha" : "Caído")));
       card.appendChild(state);
       elServices.appendChild(card);
     });
@@ -142,7 +142,7 @@
 
   function render() {
     if (last) {
-      renderServices(last.services);
+      renderServices(last.services, last.checking);
       renderMetrics(last.metrics);
       renderBanner(last);
     }

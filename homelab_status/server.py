@@ -52,8 +52,14 @@ class Handler(BaseHTTPRequestHandler):
         pass  # sin registro de peticiones: no se guardan direcciones de clientes
 
 
+class _Server(ThreadingHTTPServer):
+    daemon_threads = True
+    # En Windows, SO_REUSEADDR permite enlazar un puerto que otro proceso ya está usando
+    # (dos instancias a la vez, sin error). Solo se activa donde su efecto es seguro.
+    allow_reuse_address = os.name != "nt"
+
+
 def make_server(config: Config, state: StatusState) -> ThreadingHTTPServer:
-    server = ThreadingHTTPServer((HOST, config.port), Handler)
-    server.daemon_threads = True
+    server = _Server((HOST, config.port), Handler)
     server.state = state
     return server

@@ -31,6 +31,12 @@ class ServerTests(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_second_server_on_same_port_fails(self):
+        # En Windows SO_REUSEADDR permitiria dos instancias en el mismo puerto.
+        config = make_config(port=self.port)
+        with self.assertRaises(OSError):
+            make_server(config, self.state)
+
     def test_binds_only_localhost(self):
         self.assertEqual(self.server.server_address[0], "127.0.0.1")
 

@@ -68,6 +68,43 @@ class HangingServer:
             c.close()
 
 
+class DripServer:
+    """Responde 200 y envia un byte cada `gap` segundos, sin terminar nunca el cuerpo."""
+
+    def __init__(self, gap=0.3):
+        self.gap = gap
+        self.sock = socket.socket()
+        self.sock.bind(("127.0.0.1", 0))
+        self.sock.listen(5)
+        self.port = self.sock.getsockname()[1]
+        self.stop = threading.Event()
+        threading.Thread(target=self._accept, daemon=True).start()
+
+    def _accept(self):
+        while not self.stop.is_set():
+            try:
+                conn, _ = self.sock.accept()
+            except OSError:
+                return
+            threading.Thread(target=self._drip, args=(conn,), daemon=True).start()
+
+    def _drip(self, conn):
+        try:
+            conn.recv(4096)
+            conn.sendall(b"HTTP/1.0 200 OK\r\nContent-Length: 100000\r\n\r\n")
+            while not self.stop.is_set():
+                conn.sendall(b"x")
+                time.sleep(self.gap)
+        except OSError:
+            pass
+        finally:
+            conn.close()
+
+    def close(self):
+        self.stop.set()
+        self.sock.close()
+
+
 class HttpCheckTests(unittest.TestCase):
     def test_http_ok_when_body_matches(self):
         server, url = http_server(200, b'{"res":"pong"}')
@@ -94,6 +131,16 @@ class HttpCheckTests(unittest.TestCase):
         ok = check_http("http://127.0.0.1:%d/x" % hang.port, "pong", timeout=0.5)
         self.assertFalse(ok)
         self.assertLess(time.monotonic() - start, 1.5)
+
+
+class DripCheckTests(unittest.TestCase):
+    def test_http_down_when_server_drips_bytes_slowly(self):
+        drip = DripServer(gap=0.3)
+        self.addCleanup(drip.close)
+        start = time.monotonic()
+        ok = check_http("http://127.0.0.1:%d/x" % drip.port, "pong", timeout=1.0)
+        self.assertFalse(ok)
+        self.assertLess(time.monotonic() - start, 2.5)
 
 
 def dns_server(rcode=0, answers=1, wrong_id=False, silent=False):
