@@ -24,6 +24,27 @@ Navegador ──► tailscale serve ──► 127.0.0.1:8081 ──► /api/stat
 
 Cada comprobación comprueba que el servicio **responde de verdad**, no solo que su proceso exista. Se hacen en paralelo y con un máximo de 3 segundos, así que un servicio colgado no retrasa a los demás.
 
+## Estructura
+
+```
+homelab_status/
+├── __main__.py            arranque: python -m homelab_status --config <ruta>
+├── config.py              carga y validación de la configuración
+├── checks.py              comprobaciones HTTP, DNS y Tailscale
+├── beszel.py              cliente de solo lectura de Beszel
+├── net.py                 lectura HTTP con plazo total
+├── state.py               ronda de comprobaciones, caché y JSON público
+├── server.py              servidor HTTP (API y página)
+└── static/index.html      interfaz web
+scripts/
+├── run-status.ps1         arranca la app y la relanza si se cae
+├── install-task.ps1       tarea programada al iniciar sesión
+└── set-beszel-password.ps1  guarda la contraseña sin mostrarla
+tests/                     pruebas con servidores falsos
+docs/captura.png           captura de la página
+config.example.json        plantilla de configuración, sin datos reales
+```
+
 ## Privacidad
 
 La API devuelve solo nombres fijos de servicio, ok o caído, cuatro cifras y la hora de comprobación. No incluye direcciones IP, nombres de equipo ni rutas, y los errores internos no salen nunca. Las direcciones y la contraseña de Beszel están en una configuración local, fuera del repositorio. La app escucha solo en `127.0.0.1` y solo acepta peticiones GET.
