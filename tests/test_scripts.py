@@ -32,7 +32,12 @@ class ScriptsTests(unittest.TestCase):
         text = read("install-task.ps1").decode("ascii")
         self.assertIn("-AtLogOn", text)
         self.assertIn("Limited", text)
-        self.assertIn("Unregister-ScheduledTask", text)
+        # -Force reemplaza la tarea sin borrarla antes: si el registro falla, la anterior se conserva.
+        self.assertIn("-Force", text)
+        self.assertNotIn("Unregister-ScheduledTask", text)
+        # Por SSH, $env:USERDOMAIN vale WORKGROUP y la cuenta resultante no existe.
+        self.assertIn("WindowsIdentity]::GetCurrent().Name", text)
+        self.assertNotIn("USERDOMAIN", text)
         self.assertIn("conhost.exe", text)
 
     def test_password_script_reads_securely_and_writes_without_bom(self):

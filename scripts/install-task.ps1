@@ -9,7 +9,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$usuario = "$env:USERDOMAIN\$env:USERNAME"
+# El nombre real de la cuenta. Por SSH las variables de dominio valen WORKGROUP y no sirven.
+$usuario = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $script = Join-Path $Repo 'scripts\run-status.ps1'
 $argumentos = '--headless C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File "{0}" -Python "{1}" -Repo "{2}" -Config "{3}"' -f $script, $Python, $Repo, $Config
 
@@ -19,7 +20,6 @@ $ajustes = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoin
     -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -StartWhenAvailable
 $principal = New-ScheduledTaskPrincipal -UserId $usuario -LogonType Interactive -RunLevel Limited
 
-Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
 Register-ScheduledTask -TaskName $TaskName -Action $accion -Trigger $disparador `
-    -Settings $ajustes -Principal $principal | Out-Null
+    -Settings $ajustes -Principal $principal -Force | Out-Null
 Write-Output "Tarea '$TaskName' registrada."
