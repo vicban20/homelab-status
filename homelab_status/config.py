@@ -26,6 +26,7 @@ class Config:
     services: dict
     beszel: dict | None
     backup_log: str | None = None
+    shutdown: dict | None = None
 
 
 def _require_texts(section, fields, label: str) -> None:
@@ -69,5 +70,12 @@ def load_config(path: str) -> Config:
     if backup_log is not None and (not isinstance(backup_log, str) or not backup_log.strip()):
         raise ConfigError("'backup_log' debe ser un texto.")
 
+    shutdown = data.get("shutdown")
+    if shutdown is not None:
+        hosts = shutdown.get("allowed_hosts") if isinstance(shutdown, dict) else None
+        if (not isinstance(hosts, list) or not hosts
+                or not all(isinstance(h, str) and h.strip() for h in hosts)):
+            raise ConfigError("'shutdown.allowed_hosts' debe ser una lista de nombres.")
+
     return Config(port=port, interval_seconds=interval, services=services, beszel=beszel,
-                  backup_log=backup_log)
+                  backup_log=backup_log, shutdown=shutdown)

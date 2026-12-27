@@ -62,6 +62,18 @@ class LoadConfigTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             return load_config(_write(d, "c.json", json.dumps(data)))
 
+    def test_shutdown_section_is_optional(self):
+        self.assertIsNone(self._load().shutdown)
+        section = {"allowed_hosts": ["panel.test"]}
+        self.assertEqual(self._load(shutdown=section).shutdown, section)
+
+    def test_bad_allowed_hosts_raises(self):
+        for section in ({}, {"allowed_hosts": []}, {"allowed_hosts": "panel.test"},
+                        {"allowed_hosts": [1]}, {"allowed_hosts": [" "]}, []):
+            with self.subTest(section=section):
+                with self.assertRaises(ConfigError):
+                    self._load(shutdown=section)
+
     def test_valid_config_loads(self):
         self.assertEqual(self._load().beszel["system_name"], "s")
 
