@@ -29,6 +29,10 @@ class IndexHtmlTests(unittest.TestCase):
         self.assertIn("renderServices(last.services, last.checking)", self.html)
         self.assertIn("card wait", self.html)
 
+    def test_shows_extra_disks_and_last_backup(self):
+        for text in ("extra_disks", "last_backup", "Última copia de fotos"):
+            self.assertIn(text, self.html)
+
     def test_declares_utf8_spanish_and_viewport(self):
         self.assertIn('<html lang="es"', self.html)
         self.assertIn('charset="utf-8"', self.html.lower())

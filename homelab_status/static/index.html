@@ -35,12 +35,18 @@
   .ok .dot { background: var(--ok); box-shadow: 0 0 8px rgba(63, 185, 80, .6); }
   .bad .dot { background: var(--bad); box-shadow: 0 0 8px rgba(248, 81, 73, .6); }
   .metrics {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 12px;
     background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px;
   }
   .metric .label { color: var(--muted); font-size: .8rem; }
   .metric .value { font-size: 1.3rem; font-weight: 650; font-variant-numeric: tabular-nums; }
   .metric .value.none { font-size: .95rem; font-weight: 500; color: var(--muted); }
+  .backup {
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-top: 12px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px;
+  }
+  .backup .label { font-weight: 600; }
+  .backup .value { color: var(--muted); font-variant-numeric: tabular-nums; }
   footer { color: var(--muted); font-size: .85rem; margin-top: 16px; text-align: center; }
   footer.stale { color: var(--wait); }
 </style>
@@ -58,6 +64,11 @@
 
   <div id="metrics" class="metrics"></div>
 
+  <div class="backup">
+    <span class="label">Última copia de fotos</span>
+    <span id="backup" class="value">sin datos</span>
+  </div>
+
   <footer id="footer">Esperando la primera comprobación…</footer>
 </main>
 
@@ -74,6 +85,7 @@
   var elServices = document.getElementById("services");
   var elMetrics = document.getElementById("metrics");
   var elFooter = document.getElementById("footer");
+  var elBackup = document.getElementById("backup");
 
   function el(tag, cls, text) {
     var node = document.createElement(tag);
@@ -117,7 +129,22 @@
     elMetrics.appendChild(metric("CPU", data.cpu, " %"));
     elMetrics.appendChild(metric("Memoria", data.mem, " %"));
     elMetrics.appendChild(metric("Temperatura", data.temp, " °C"));
-    elMetrics.appendChild(metric("Disco libre", data.disk_free, " %"));
+    elMetrics.appendChild(metric("Sistema libre", data.disk_free, " %"));
+    (data.extra_disks || []).forEach(function (d) {
+      elMetrics.appendChild(metric("Disco " + d.name + ": libre", d.free, " %"));
+    });
+  }
+
+  function renderBackup(day) {
+    if (!day) { elBackup.textContent = "sin datos"; return; }
+    var p = day.split("-");
+    var copied = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+    var now = new Date();
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var days = Math.max(0, Math.round((today - copied) / 86400000));
+    var ago = days === 0 ? "hoy" : days === 1 ? "ayer" : "hace " + days + " días";
+    var text = copied.toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
+    elBackup.textContent = text + " · " + ago;
   }
 
   function renderBanner(data) {
@@ -144,6 +171,7 @@
     if (last) {
       renderServices(last.services, last.checking);
       renderMetrics(last.metrics);
+      renderBackup(last.last_backup);
       renderBanner(last);
     }
     renderAge();

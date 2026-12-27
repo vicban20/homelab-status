@@ -90,6 +90,15 @@ class LoadConfigTests(unittest.TestCase):
     def test_beszel_section_is_optional(self):
         self.assertIsNone(self._load(beszel=None).beszel)
 
+    def test_backup_log_is_optional(self):
+        self.assertIsNone(self._load().backup_log)
+        self.assertEqual(self._load(backup_log="copia.log").backup_log, "copia.log")
+
+    def test_backup_log_with_wrong_type_raises(self):
+        for bad in (5, "", ["x"]):
+            with self.assertRaises(ConfigError):
+                self._load(backup_log=bad)
+
     def test_port_out_of_range_raises(self):
         for bad in (0, 70000, -1):
             with self.subTest(port=bad):

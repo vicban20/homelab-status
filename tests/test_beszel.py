@@ -12,7 +12,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(HERE, "fixtures", "beszel_system.json"), encoding="utf-8") as _f:
     FIXTURE = json.load(_f)
 SYSTEM = FIXTURE["items"][0]["name"]
-EXPECTED = {"cpu": 12.3, "mem": 41.3, "temp": 47.2, "disk_free": 71.1}
+EXPECTED = {"cpu": 12.3, "mem": 41.3, "temp": 47.2, "disk_free": 71.1,
+            "extra_disks": [{"name": "D", "free": 84.9}]}
 
 
 def pocketbase(records=None, login_status=200, records_body=None):
@@ -73,6 +74,18 @@ class ToPublicMetricsTests(unittest.TestCase):
         self.assertIsNone(to_public_metrics(info)["temp"])
         info["dt"] = 0
         self.assertIsNone(to_public_metrics(info)["temp"])
+
+    def test_extra_disks_only_expose_drive_letters(self):
+        # Un nombre personalizado de disco no debe publicarse.
+        info = {"cpu": 1, "mp": 2, "dp": 3,
+                "efs": {"E:": 50, "D:": 10, "Fotos de Ana": 5, "/mnt/privado": 1, "F:": "x"}}
+        self.assertEqual(to_public_metrics(info)["extra_disks"],
+                         [{"name": "D", "free": 90.0}, {"name": "E", "free": 50.0}])
+
+    def test_without_extra_disks_gives_empty_list(self):
+        for efs in (None, [], "D:"):
+            info = {"cpu": 1, "mp": 2, "dp": 3, "efs": efs}
+            self.assertEqual(to_public_metrics(info)["extra_disks"], [])
 
     def test_missing_required_field_raises_valueerror(self):
         with self.assertRaises(ValueError):

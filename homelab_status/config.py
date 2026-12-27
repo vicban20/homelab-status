@@ -25,6 +25,7 @@ class Config:
     interval_seconds: int
     services: dict
     beszel: dict | None
+    backup_log: str | None = None
 
 
 def _require_texts(section, fields, label: str) -> None:
@@ -64,4 +65,9 @@ def load_config(path: str) -> Config:
     if beszel is not None:
         _require_texts(beszel, BESZEL_FIELDS, "beszel")
 
-    return Config(port=port, interval_seconds=interval, services=services, beszel=beszel)
+    backup_log = data.get("backup_log")
+    if backup_log is not None and (not isinstance(backup_log, str) or not backup_log.strip()):
+        raise ConfigError("'backup_log' debe ser un texto.")
+
+    return Config(port=port, interval_seconds=interval, services=services, beszel=beszel,
+                  backup_log=backup_log)

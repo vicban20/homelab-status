@@ -3,6 +3,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import datetime, timezone
 
+from homelab_status.backup import last_backup_date
 from homelab_status.beszel import fetch_metrics
 from homelab_status.checks import check_dns, check_http, check_tailscale
 from homelab_status.config import Config
@@ -35,6 +36,12 @@ def _default_metrics_fn(config: Config, timeout: float):
     return lambda: fetch_metrics(b["url"], b["email"], b["password"], b["system_name"], timeout)
 
 
+def _default_backup_fn(config: Config):
+    if not config.backup_log:
+        return lambda: None
+    return lambda: last_backup_date(config.backup_log)
+
+
 def _safe(fn, default):
     try:
         return fn()
@@ -44,14 +51,16 @@ def _safe(fn, default):
 
 class StatusState:
     def __init__(self, config: Config, checkers: dict | None = None, metrics_fn=None,
-                 check_timeout: float = 3.0, round_timeout: float | None = None):
+                 check_timeout: float = 3.0, round_timeout: float | None = None, backup_fn=None):
         # Tope de la ronda entera: red de seguridad por si una comprobación no respeta su propio límite.
         self._round_timeout = check_timeout + 2 if round_timeout is None else round_timeout
         self._checkers = checkers or _default_checkers(config, check_timeout)
         self._metrics_fn = metrics_fn or _default_metrics_fn(config, check_timeout)
+        self._backup_fn = backup_fn or _default_backup_fn(config)
         self._lock = threading.Lock()
         self._results = {sid: False for sid, _ in SERVICES}
         self._metrics = None
+        self._last_backup = None
         self._checked_at = None
 
     def refresh(self) -> None:
@@ -59,18 +68,22 @@ class StatusState:
 
         Lo que no termine dentro del tope de la ronda cuenta como caído o sin datos.
         """
-        pool = ThreadPoolExecutor(max_workers=len(SERVICES) + 1)
+        pool = ThreadPoolExecutor(max_workers=len(SERVICES) + 2)
         try:
             futures = {sid: pool.submit(_safe, self._checkers[sid], False) for sid, _ in SERVICES}
             metrics_future = pool.submit(_safe, self._metrics_fn, None)
-            done, _pending = wait([*futures.values(), metrics_future], timeout=self._round_timeout)
+            backup_future = pool.submit(_safe, self._backup_fn, None)
+            done, _pending = wait([*futures.values(), metrics_future, backup_future],
+                                  timeout=self._round_timeout)
             results = {sid: fut in done and fut.result() is True for sid, fut in futures.items()}
             metrics = metrics_future.result() if metrics_future in done else None
+            last_backup = backup_future.result() if backup_future in done else None
         finally:
             pool.shutdown(wait=False, cancel_futures=True)
         with self._lock:
             self._results = results
             self._metrics = metrics
+            self._last_backup = last_backup
             self._checked_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     def snapshot(self) -> dict:
@@ -81,6 +94,7 @@ class StatusState:
                 "checking": self._checked_at is None,
                 "services": [{"id": sid, "name": name, "ok": self._results[sid]} for sid, name in SERVICES],
                 "metrics": dict(self._metrics) if self._metrics else None,
+                "last_backup": self._last_backup,
             }
 
 

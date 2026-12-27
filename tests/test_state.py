@@ -1,5 +1,7 @@
 import json
+import os
 import re
+import tempfile
 import threading
 import time
 import unittest
@@ -79,6 +81,26 @@ class StatusStateTests(unittest.TestCase):
         snap = state.snapshot()
         self.assertIsNone(snap["metrics"])
         self.assertTrue(all(s["ok"] for s in snap["services"]))
+
+    def test_snapshot_reports_last_backup_date(self):
+        state = StatusState(make_config(), checkers=all_ok(), metrics_fn=lambda: None,
+                            backup_fn=lambda: "2026-12-05")
+        self.assertIsNone(state.snapshot()["last_backup"])
+        state.refresh()
+        self.assertEqual(state.snapshot()["last_backup"], "2026-12-05")
+
+    def test_backup_date_is_read_from_the_configured_log(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "copia.log")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("2026-12-05 12:35:11  Copia correcta.\n")
+            config = make_config()
+            config.backup_log = path
+            state = StatusState(config, checkers=all_ok(), metrics_fn=lambda: None)
+            state.refresh()
+        snap = state.snapshot()
+        self.assertEqual(snap["last_backup"], "2026-12-05")
+        self.assertNotIn("copia.log", json.dumps(snap))
 
     def test_snapshot_has_no_ip_or_path_or_secret(self):
         config = make_config(beszel={"url": "http://10.1.2.3:8090", "email": "yo@ejemplo.com",

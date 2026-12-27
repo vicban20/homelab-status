@@ -7,7 +7,8 @@ Una página pequeña que dice, de un vistazo, si los servicios de mi homelab est
 ## Qué muestra
 
 - **Servicios en verde o rojo:** Immich, Jellyfin, AdGuard, Beszel y Tailscale, y cuándo se comprobó por última vez.
-- **Cifras de cabecera** tomadas de Beszel: CPU, memoria, temperatura y disco libre.
+- **Cifras de cabecera** tomadas de Beszel: CPU, memoria, temperatura y espacio libre del disco del sistema y de los demás discos.
+- **Fecha de la última copia de fotos**, leída del registro que deja mi script de copia (opcional, `backup_log` en la configuración).
 - Se actualiza sola cada 10 segundos. Si Beszel no responde, las cifras salen como "sin datos" y los servicios se siguen comprobando.
 
 ## Cómo funciona
@@ -32,6 +33,7 @@ homelab_status/
 ├── config.py              carga y validación de la configuración
 ├── checks.py              comprobaciones HTTP, DNS y Tailscale
 ├── beszel.py              cliente de solo lectura de Beszel
+├── backup.py              fecha de la última copia de fotos
 ├── net.py                 lectura HTTP con plazo total
 ├── state.py               ronda de comprobaciones, caché y JSON público
 ├── server.py              servidor HTTP (API y página)
@@ -47,7 +49,7 @@ config.example.json        plantilla de configuración, sin datos reales
 
 ## Privacidad
 
-La API devuelve solo nombres fijos de servicio, ok o caído, cuatro cifras y la hora de comprobación. No incluye direcciones IP, nombres de equipo ni rutas, y los errores internos no salen nunca. Las direcciones y la contraseña de Beszel están en una configuración local, fuera del repositorio. La app escucha solo en `127.0.0.1` y solo acepta peticiones GET.
+La API devuelve solo nombres fijos de servicio, ok o caído, unas pocas cifras, la fecha de la última copia y la hora de comprobación. No incluye direcciones IP, nombres de equipo ni rutas, y los errores internos no salen nunca. Las direcciones y la contraseña de Beszel están en una configuración local, fuera del repositorio. La app escucha solo en `127.0.0.1` y solo acepta peticiones GET.
 
 ## Ejecutarla
 
@@ -76,4 +78,4 @@ El Mini PC no tiene código de desarrollo: solo una copia del repositorio que se
 
 ## Fuera de la v1
 
-Consumo en vatios (Windows no lo expone en este equipo), fecha de la última copia de fotos y publicación a Internet.
+Consumo en vatios (Windows no lo expone en este equipo) y publicación a Internet.

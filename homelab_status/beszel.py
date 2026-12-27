@@ -1,5 +1,6 @@
 """Cliente de solo lectura de Beszel (API de PocketBase). Nunca lanza excepciones ni devuelve texto del servidor."""
 import json
+import re
 import urllib.parse
 import urllib.request
 
@@ -12,6 +13,20 @@ def _number(value) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError("campo numérico esperado")
     return float(value)
+
+
+def _extra_disks(efs) -> list:
+    """Espacio libre de los discos adicionales. Solo letras de unidad: un nombre propio no se publica."""
+    if not isinstance(efs, dict):
+        return []
+    disks = []
+    for key, used in efs.items():
+        if not re.fullmatch(r"[A-Za-z]:", key):
+            continue
+        if isinstance(used, bool) or not isinstance(used, (int, float)):
+            continue
+        disks.append({"name": key[0].upper(), "free": round(100 - used, 1)})
+    return sorted(disks, key=lambda d: d["name"])
 
 
 def to_public_metrics(info: dict) -> dict:
@@ -27,6 +42,7 @@ def to_public_metrics(info: dict) -> dict:
         "mem": round(mem, 1),
         "temp": temp_value,
         "disk_free": round(100 - disk_used, 1),
+        "extra_disks": _extra_disks(info.get("efs")),
     }
 
 
