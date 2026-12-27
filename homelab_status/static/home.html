@@ -72,8 +72,9 @@
     <button id="power" class="danger" type="button" hidden>Apagar PC</button>
   </header>
 
+  <span id="announce" class="sr" role="status"></span>
   <div id="notice" class="notice" hidden>
-    <span id="notice-text" role="status"></span>
+    <span id="notice-text"></span>
     <button id="abort" type="button">Cancelar apagado</button>
   </div>
 
@@ -125,6 +126,8 @@
   var changes = 0;          // descarta respuestas pedidas antes de la última orden
   var status = null;        // último estado recibido
   var sending = false;      // hay una orden esperando respuesta
+  var failed = null;        // orden que dio error, hasta saber en qué quedó
+  var asks = 0, applied = 0; // descarta consultas que llegan desordenadas
 
   function byId(id) { return document.getElementById(id); }
   var tiles = Array.prototype.slice.call(document.querySelectorAll(".tile[data-id]"));
@@ -173,6 +176,9 @@
     }
     if (goingDown) byId("notice-text").textContent = "El PC se está apagando";
     notice.hidden = deadline === null && !goingDown;
+    // Solo se anuncia el cambio de estado, no cada segundo de la cuenta.
+    var state = goingDown ? "El PC se está apagando" : deadline !== null ? "Apagado en marcha" : "";
+    if (byId("announce").textContent !== state) byId("announce").textContent = state;
     byId("abort").hidden = deadline === null;
     byId("abort").disabled = sending;
     byId("power").disabled = sending || deadline !== null || goingDown;
@@ -187,21 +193,34 @@
   }
 
   function loadPower() {
-    var asked = changes;
+    var asked = changes, ask = ++asks;
     getJson("/api/power", { cache: "no-store" }).then(function (data) {
-      if (asked === changes) applyPower(data);
+      if (asked !== changes || ask < applied) return;
+      applied = ask;
+      var pending = !!(data.seconds_left || data.shutting_down);
+      // La orden sí llegó aunque se perdiera la respuesta: fuera el error.
+      if (failed && pending === (failed === "/api/shutdown")) { failed = null; byId("error").textContent = ""; }
+      applyPower(data);
     }).catch(function () {});   // la cuenta atrás sigue sola hasta llegar a cero
   }
 
   function order(path, failure) {
     if (sending) return;
     sending = true;
+    failed = null;
     changes += 1;
     byId("error").textContent = "";
     renderPower();
     getJson(path, { method: "POST", headers: { "X-Homelab": "1" } }, 15000)
       .then(function (data) { sending = false; changes += 1; applyPower(data); })
-      .catch(function () { sending = false; byId("error").textContent = failure; renderPower(); });
+      .catch(function () {
+        sending = false;
+        failed = path;
+        changes += 1;
+        byId("error").textContent = failure;
+        renderPower();
+        loadPower();
+      });
   }
 
   byId("power").addEventListener("click", function () { byId("confirm").showModal(); });

@@ -2,7 +2,7 @@
 
 La portada de mi homelab: desde ella entro a cada servicio sin recordar puertos, veo si están en marcha y puedo apagar el equipo. Está escrita en Python sin dependencias externas y es la primera aplicación propia que despliego en mi Mini PC con Windows.
 
-![Captura con datos de ejemplo](docs/captura.png)
+![Portada con datos de ejemplo](docs/captura.png)
 
 ## Portada y apagado
 

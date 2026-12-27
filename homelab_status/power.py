@@ -60,7 +60,8 @@ class PowerControl:
 
     def _execute(self, *args) -> int | None:
         try:
-            result = self._run([_SHUTDOWN_EXE, *args], capture_output=True, timeout=10)
+            result = self._run([_SHUTDOWN_EXE, *args], capture_output=True, timeout=10,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except (OSError, subprocess.SubprocessError):
             return None
         return result.returncode

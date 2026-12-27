@@ -1,4 +1,5 @@
 import os
+import subprocess
 import tempfile
 import types
 import unittest
@@ -14,6 +15,7 @@ class FakeRun:
 
     def __call__(self, args, **kwargs):
         self.calls.append(args)
+        self.kwargs = kwargs
         if self.error:
             raise self.error
         return types.SimpleNamespace(returncode=self.returncode)
@@ -92,6 +94,10 @@ class PowerControlTests(unittest.TestCase):
             self.assertEqual(restarted.seconds_left(), 50)
             self.assertTrue(restarted.cancel())
             self.assertIsNone(make().seconds_left())
+
+    def test_runs_without_opening_a_window(self):
+        self.power.shutdown()
+        self.assertEqual(self.run.kwargs.get("creationflags"), getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
 
 if __name__ == "__main__":
