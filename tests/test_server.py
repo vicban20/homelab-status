@@ -79,6 +79,11 @@ class ServerTests(unittest.TestCase):
         self.assertIn("Content-Security-Policy", headers)
         self.assertIn(b'id="services"', body)
 
+    def test_pages_cannot_be_framed(self):
+        for path in ("/", "/estado"):
+            _, headers, _ = self.request("GET", path)
+            self.assertIn("frame-ancestors 'none'", headers["Content-Security-Policy"])
+
     def test_root_serves_index_html(self):
         status, headers, body = self.request("GET", "/")
         self.assertEqual(status, 200)

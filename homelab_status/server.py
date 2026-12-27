@@ -11,7 +11,7 @@ HOST = "127.0.0.1"
 _STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 _PAGES = {"/": "home.html", "/index.html": "home.html", "/estado": "status.html"}
 _CSP = ("default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; "
-        "script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'")
+        "script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -36,7 +36,8 @@ class Handler(BaseHTTPRequestHandler):
     def _power_status(self) -> dict:
         power = self.server.power
         return {"enabled": power is not None,
-                "seconds_left": power.seconds_left() if power else None}
+                "seconds_left": power.seconds_left() if power else None,
+                "shutting_down": power.shutting_down() if power else False}
 
     def _from_own_page(self) -> bool:
         """Frena órdenes lanzadas por otras webs abiertas en el navegador."""
@@ -103,7 +104,7 @@ def make_server(config: Config, state: StatusState, power=None) -> ThreadingHTTP
     server = _Server((HOST, config.port), Handler)
     server.state = state
     # Sin sección "shutdown" en la configuración no hay forma de apagar, se pase lo que se pase.
-    server.power = (power or PowerControl()) if config.shutdown else None
+    server.power = (power or PowerControl(state_file=config.state_file)) if config.shutdown else None
     hosts = config.shutdown["allowed_hosts"] if config.shutdown else []
     server.allowed_hosts = {h.strip().lower() for h in hosts}
     return server

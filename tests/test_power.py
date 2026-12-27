@@ -1,3 +1,5 @@
+import os
+import tempfile
 import types
 import unittest
 
@@ -59,6 +61,37 @@ class PowerControlTests(unittest.TestCase):
         self.run.returncode = 1
         self.assertFalse(self.power.cancel())
         self.assertEqual(self.power.seconds_left(), 60)
+
+    def test_cancel_with_nothing_pending_in_windows_is_success(self):
+        self.power.shutdown()
+        self.run.returncode = 1116
+        self.assertTrue(self.power.cancel())
+        self.assertIsNone(self.power.seconds_left())
+
+    def test_already_scheduled_in_windows_shows_countdown(self):
+        self.run.returncode = 1190
+        self.assertTrue(self.power.shutdown())
+        self.assertEqual(self.power.seconds_left(), 60)
+
+    def test_shutting_down_for_a_while_after_the_deadline(self):
+        self.assertFalse(self.power.shutting_down())
+        self.power.shutdown()
+        self.assertFalse(self.power.shutting_down())
+        self.now[0] += 61
+        self.assertTrue(self.power.shutting_down())
+        self.now[0] += 120
+        self.assertFalse(self.power.shutting_down())
+
+    def test_pending_shutdown_survives_a_restart_until_cancelled(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "pendiente.txt")
+            make = lambda: PowerControl(run=self.run, clock=lambda: self.now[0], state_file=path)
+            make().shutdown()
+            self.now[0] += 10
+            restarted = make()
+            self.assertEqual(restarted.seconds_left(), 50)
+            self.assertTrue(restarted.cancel())
+            self.assertIsNone(make().seconds_left())
 
 
 if __name__ == "__main__":

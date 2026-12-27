@@ -69,10 +69,15 @@ class LoadConfigTests(unittest.TestCase):
 
     def test_bad_allowed_hosts_raises(self):
         for section in ({}, {"allowed_hosts": []}, {"allowed_hosts": "panel.test"},
-                        {"allowed_hosts": [1]}, {"allowed_hosts": [" "]}, []):
+                        {"allowed_hosts": [1]}, {"allowed_hosts": [" "]}, [],
+                        {"allowed_hosts": ["http://panel.test"]}, {"allowed_hosts": ["panel.test:8081"]},
+                        {"allowed_hosts": ["panel.test/"]}):
             with self.subTest(section=section):
                 with self.assertRaises(ConfigError):
                     self._load(shutdown=section)
+
+    def test_pending_shutdown_file_lives_next_to_the_config(self):
+        self.assertEqual(os.path.basename(self._load().state_file), "apagado-pendiente.txt")
 
     def test_valid_config_loads(self):
         self.assertEqual(self._load().beszel["system_name"], "s")

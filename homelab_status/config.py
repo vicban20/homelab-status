@@ -1,5 +1,6 @@
 """Carga y validación de la configuración local."""
 import json
+import os
 from dataclasses import dataclass
 
 _HTTP_FIELDS = ("url", "expect")
@@ -27,6 +28,7 @@ class Config:
     beszel: dict | None
     backup_log: str | None = None
     shutdown: dict | None = None
+    state_file: str | None = None
 
 
 def _require_texts(section, fields, label: str) -> None:
@@ -74,8 +76,9 @@ def load_config(path: str) -> Config:
     if shutdown is not None:
         hosts = shutdown.get("allowed_hosts") if isinstance(shutdown, dict) else None
         if (not isinstance(hosts, list) or not hosts
-                or not all(isinstance(h, str) and h.strip() for h in hosts)):
-            raise ConfigError("'shutdown.allowed_hosts' debe ser una lista de nombres.")
+                or not all(isinstance(h, str) and h.strip() and not set(h) & set("/:") for h in hosts)):
+            raise ConfigError("'shutdown.allowed_hosts' debe ser una lista de nombres de equipo, sin \"http\", puerto ni barras.")
 
     return Config(port=port, interval_seconds=interval, services=services, beszel=beszel,
-                  backup_log=backup_log, shutdown=shutdown)
+                  backup_log=backup_log, shutdown=shutdown,
+                  state_file=os.path.join(os.path.dirname(os.path.abspath(path)), "apagado-pendiente.txt"))

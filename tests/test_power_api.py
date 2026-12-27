@@ -31,6 +31,9 @@ class FakePower:
     def seconds_left(self):
         return self.left
 
+    def shutting_down(self):
+        return False
+
 
 class PowerApiTests(unittest.TestCase):
     shutdown_config = {"allowed_hosts": ["Panel.test"]}
@@ -59,7 +62,7 @@ class EnabledTests(PowerApiTests):
     def test_good_post_shuts_down(self):
         status, body = self.request("POST", "/api/shutdown")
         self.assertEqual(status, 200)
-        self.assertEqual(json.loads(body), {"enabled": True, "seconds_left": 60})
+        self.assertEqual(json.loads(body), {"enabled": True, "seconds_left": 60, "shutting_down": False})
         self.assertEqual(self.power.calls, ["shutdown"])
 
     def test_host_with_port_and_uppercase_is_accepted(self):
@@ -85,7 +88,7 @@ class EnabledTests(PowerApiTests):
 
     def test_get_power(self):
         _, body = self.request("GET", "/api/power")
-        self.assertEqual(json.loads(body), {"enabled": True, "seconds_left": None})
+        self.assertEqual(json.loads(body), {"enabled": True, "seconds_left": None, "shutting_down": False})
 
     def test_cancel(self):
         self.power.left = 30
@@ -109,7 +112,7 @@ class DisabledTests(PowerApiTests):
         for path in ("/api/shutdown", "/api/shutdown/cancel"):
             self.assertEqual(self.request("POST", path)[0], 404)
         _, body = self.request("GET", "/api/power")
-        self.assertEqual(json.loads(body), {"enabled": False, "seconds_left": None})
+        self.assertEqual(json.loads(body), {"enabled": False, "seconds_left": None, "shutting_down": False})
         self.assertEqual(self.power.calls, [])
 
 

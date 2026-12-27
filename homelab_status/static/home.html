@@ -123,6 +123,8 @@
   var deadline = null;      // momento (ms) en que se apagará, si hay un apagado en marcha
   var goingDown = false;    // la cuenta llegó a cero
   var changes = 0;          // descarta respuestas pedidas antes de la última orden
+  var status = null;        // último estado recibido
+  var sending = false;      // hay una orden esperando respuesta
 
   function byId(id) { return document.getElementById(id); }
   var tiles = Array.prototype.slice.call(document.querySelectorAll(".tile[data-id]"));
@@ -138,7 +140,8 @@
     dot.firstElementChild.textContent = text;
   }
 
-  function paint(data) {
+  function paint() {
+    var data = goingDown ? null : status;
     var stale = !data || !data.checked_at || Date.now() - Date.parse(data.checked_at) > STALE_SECONDS * 1000;
     tiles.forEach(function (tile) {
       var found = stale ? null : data.services.filter(function (s) { return s.id === tile.dataset.id; })[0];
@@ -147,7 +150,8 @@
     });
   }
 
-  function getJson(url, options) {
+  function getJson(url, options, limit) {
+    options.signal = AbortSignal.timeout(limit || 5000);
     return fetch(url, options).then(function (r) {
       if (!r.ok) throw new Error("respuesta");
       return r.json();
@@ -155,7 +159,9 @@
   }
 
   function loadStatus() {
-    getJson("/api/status", { cache: "no-store" }).then(paint).catch(function () { paint(null); });
+    getJson("/api/status", { cache: "no-store" })
+      .then(function (data) { status = data; paint(); })
+      .catch(function () { status = null; paint(); });
   }
 
   function renderPower() {
@@ -168,33 +174,34 @@
     if (goingDown) byId("notice-text").textContent = "El PC se está apagando";
     notice.hidden = deadline === null && !goingDown;
     byId("abort").hidden = deadline === null;
-    byId("power").disabled = deadline !== null || goingDown;
+    byId("abort").disabled = sending;
+    byId("power").disabled = sending || deadline !== null || goingDown;
+    paint();
   }
 
   function applyPower(data) {
     byId("power").hidden = !data.enabled;
     deadline = data.seconds_left ? Date.now() + data.seconds_left * 1000 : null;
+    goingDown = !!data.shutting_down;
     renderPower();
   }
 
   function loadPower() {
     var asked = changes;
     getJson("/api/power", { cache: "no-store" }).then(function (data) {
-      if (asked !== changes) return;
-      goingDown = false;   // responde: sigue encendido
-      applyPower(data);
-    }).catch(function () {
-      // Sin respuesta: si quedaba poco, es que ya se está apagando.
-      if (deadline !== null && deadline - Date.now() < 10000) { deadline = null; goingDown = true; renderPower(); }
-    });
+      if (asked === changes) applyPower(data);
+    }).catch(function () {});   // la cuenta atrás sigue sola hasta llegar a cero
   }
 
   function order(path, failure) {
+    if (sending) return;
+    sending = true;
     changes += 1;
     byId("error").textContent = "";
-    getJson(path, { method: "POST", headers: { "X-Homelab": "1" } })
-      .then(function (data) { changes += 1; goingDown = false; applyPower(data); })
-      .catch(function () { byId("error").textContent = failure; });
+    renderPower();
+    getJson(path, { method: "POST", headers: { "X-Homelab": "1" } }, 15000)
+      .then(function (data) { sending = false; changes += 1; applyPower(data); })
+      .catch(function () { sending = false; byId("error").textContent = failure; renderPower(); });
   }
 
   byId("power").addEventListener("click", function () { byId("confirm").showModal(); });
