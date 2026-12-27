@@ -8,7 +8,8 @@ from homelab_status.power import PowerControl
 from homelab_status.state import StatusState
 
 HOST = "127.0.0.1"
-_INDEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "index.html")
+_STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
+_PAGES = {"/": "home.html", "/index.html": "home.html", "/estado": "status.html"}
 _CSP = ("default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; "
         "script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'")
 
@@ -52,9 +53,9 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(200, self.server.state.snapshot())
         elif path == "/api/power":
             self._send_json(200, self._power_status())
-        elif path in ("/", "/index.html"):
+        elif path in _PAGES:
             try:
-                with open(_INDEX, "rb") as f:
+                with open(os.path.join(_STATIC, _PAGES[path]), "rb") as f:
                     body = f.read()
             except OSError:
                 self._send(404, b"No encontrado", "text/plain; charset=utf-8")

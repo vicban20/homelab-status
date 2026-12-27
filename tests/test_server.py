@@ -71,6 +71,14 @@ class ServerTests(unittest.TestCase):
         status, _, _ = self.request("GET", "/static/../config.py")
         self.assertEqual(status, 404)
 
+    def test_root_is_home_and_estado_is_status_page(self):
+        _, _, home = self.request("GET", "/")
+        self.assertIn(b"Mi homelab", home)
+        status, headers, body = self.request("GET", "/estado")
+        self.assertEqual(status, 200)
+        self.assertIn("Content-Security-Policy", headers)
+        self.assertIn(b'id="services"', body)
+
     def test_root_serves_index_html(self):
         status, headers, body = self.request("GET", "/")
         self.assertEqual(status, 200)

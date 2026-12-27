@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Mi homelab</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: #fff; color: #1c1c1a;
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex; justify-content: center; padding: 48px 16px;
+  }
+  main { width: 100%; max-width: 760px; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 28px; }
+  h1 { font-size: 1.6rem; margin: 0; }
+  button {
+    font: inherit; padding: 8px 16px; border-radius: 10px; border: 1px solid #d6d6d2;
+    background: #fff; color: inherit; cursor: pointer;
+  }
+  button:hover { background: #f4f4f2; }
+  button.danger { color: #a32d2d; border-color: #f09595; }
+  button.danger:hover { background: #fcebeb; }
+  [hidden] { display: none !important; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .tile {
+    position: relative; min-height: 160px; border-radius: 18px; padding: 20px; text-decoration: none;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 16px;
+    transition: transform .15s, box-shadow .15s;
+  }
+  .tile:hover, .tile:focus-visible { transform: translateY(-4px); box-shadow: 0 10px 24px rgba(0, 0, 0, .12); }
+  .tile svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 1.8;
+    stroke-linecap: round; stroke-linejoin: round; }
+  .name { display: block; font-size: 1.1rem; font-weight: 600; line-height: 1.3; }
+  .port { display: block; font-size: .85rem; }
+  .dot { position: absolute; top: 18px; right: 18px; width: 12px; height: 12px; border-radius: 50%;
+    background: #d29922; border: 2px solid #fff; box-sizing: content-box; }
+  .dot.ok { background: #2da44e; }
+  .dot.bad { background: #d1242f; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .blue { background: #e6f1fb; color: #0c447c; }
+  .purple { background: #eeedfe; color: #3c3489; }
+  .teal { background: #e1f5ee; color: #085041; }
+  .amber { background: #faeeda; color: #633806; }
+  .pink { background: #fbeaf0; color: #72243e; }
+  .notice {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+    margin-bottom: 20px; padding: 14px 16px; border-radius: 12px; background: #faeeda; color: #633806;
+  }
+  #error { color: #a32d2d; min-height: 1.5em; margin: 16px 0 0; }
+  dialog { border: 1px solid #d6d6d2; border-radius: 16px; padding: 24px; max-width: 360px; color: inherit; }
+  dialog::backdrop { background: rgba(0, 0, 0, .4); }
+  dialog h2 { margin: 0 0 8px; font-size: 1.15rem; }
+  dialog p { margin: 0 0 20px; color: #5e5e5a; }
+  .actions { display: flex; justify-content: flex-end; gap: 8px; }
+  @media (max-width: 600px) {
+    body { padding-top: 24px; }
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .tile { min-height: 140px; padding: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tile { transition: none; }
+    .tile:hover, .tile:focus-visible { transform: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Mi homelab</h1>
+    <button id="power" class="danger" type="button" hidden>Apagar PC</button>
+  </header>
+
+  <div id="notice" class="notice" hidden>
+    <span id="notice-text" role="status"></span>
+    <button id="abort" type="button">Cancelar apagado</button>
+  </div>
+
+  <nav class="grid">
+    <a class="tile blue" data-port="2283" data-id="immich">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.5"/><path d="M4 18l5-4 4 3 3-3 4 4"/></svg>
+      <span><span class="name">Fotos</span><span class="port">Immich · :2283</span></span>
+      <span class="dot"><span class="sr">Comprobando</span></span>
+    </a>
+    <a class="tile purple" data-port="8096" data-id="jellyfin">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 9l5 3-5 3z"/></svg>
+      <span><span class="name">Películas y series</span><span class="port">Jellyfin · :8096</span></span>
+      <span class="dot"><span class="sr">Comprobando</span></span>
+    </a>
+    <a class="tile teal" data-port="3000" data-id="adguard">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.400 7.600-8 9-4.600-1.400-8-4.500-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
+      <span><span class="name">Bloqueo de anuncios</span><span class="port">AdGuard · :3000</span></span>
+      <span class="dot"><span class="sr">Comprobando</span></span>
+    </a>
+    <a class="tile amber" data-port="8090" data-id="beszel">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16"/><path d="M7 15l4-5 3 3 5-6"/></svg>
+      <span><span class="name">Rendimiento del PC</span><span class="port">Beszel · :8090</span></span>
+      <span class="dot"><span class="sr">Comprobando</span></span>
+    </a>
+    <a class="tile pink" href="/estado">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+      <span><span class="name">Estado</span><span class="port">Todos los servicios</span></span>
+    </a>
+  </nav>
+
+  <p id="error" role="alert"></p>
+
+  <dialog id="confirm" aria-labelledby="confirm-title">
+    <h2 id="confirm-title">¿Apagar el Mini PC?</h2>
+    <p>No podrás encenderlo desde esta página. Habrá que pulsar el botón del equipo.</p>
+    <div class="actions">
+      <button id="no" type="button" autofocus>Cancelar</button>
+      <button id="yes" class="danger" type="button">Sí, apagar</button>
+    </div>
+  </dialog>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var STALE_SECONDS = 45;
+  var deadline = null;      // momento (ms) en que se apagará, si hay un apagado en marcha
+  var goingDown = false;    // la cuenta llegó a cero
+  var changes = 0;          // descarta respuestas pedidas antes de la última orden
+
+  function byId(id) { return document.getElementById(id); }
+  var tiles = Array.prototype.slice.call(document.querySelectorAll(".tile[data-id]"));
+
+  tiles.forEach(function (tile) {
+    tile.href = location.protocol + "//" + location.hostname + ":" + tile.dataset.port;
+  });
+
+  function setDot(tile, kind, text) {
+    var dot = tile.querySelector(".dot");
+    dot.className = "dot " + kind;
+    dot.title = text;
+    dot.firstElementChild.textContent = text;
+  }
+
+  function paint(data) {
+    var stale = !data || !data.checked_at || Date.now() - Date.parse(data.checked_at) > STALE_SECONDS * 1000;
+    tiles.forEach(function (tile) {
+      var found = stale ? null : data.services.filter(function (s) { return s.id === tile.dataset.id; })[0];
+      if (!found) setDot(tile, "", "Comprobando");
+      else setDot(tile, found.ok ? "ok" : "bad", found.ok ? "En marcha" : "Caído");
+    });
+  }
+
+  function getJson(url, options) {
+    return fetch(url, options).then(function (r) {
+      if (!r.ok) throw new Error("respuesta");
+      return r.json();
+    });
+  }
+
+  function loadStatus() {
+    getJson("/api/status", { cache: "no-store" }).then(paint).catch(function () { paint(null); });
+  }
+
+  function renderPower() {
+    var notice = byId("notice");
+    if (deadline !== null) {
+      var left = Math.ceil((deadline - Date.now()) / 1000);
+      if (left <= 0) { deadline = null; goingDown = true; }
+      else byId("notice-text").textContent = "El PC se apagará en " + left + " s";
+    }
+    if (goingDown) byId("notice-text").textContent = "El PC se está apagando";
+    notice.hidden = deadline === null && !goingDown;
+    byId("abort").hidden = deadline === null;
+    byId("power").disabled = deadline !== null || goingDown;
+  }
+
+  function applyPower(data) {
+    byId("power").hidden = !data.enabled;
+    deadline = data.seconds_left ? Date.now() + data.seconds_left * 1000 : null;
+    renderPower();
+  }
+
+  function loadPower() {
+    var asked = changes;
+    getJson("/api/power", { cache: "no-store" }).then(function (data) {
+      if (asked !== changes) return;
+      goingDown = false;   // responde: sigue encendido
+      applyPower(data);
+    }).catch(function () {
+      // Sin respuesta: si quedaba poco, es que ya se está apagando.
+      if (deadline !== null && deadline - Date.now() < 10000) { deadline = null; goingDown = true; renderPower(); }
+    });
+  }
+
+  function order(path, failure) {
+    changes += 1;
+    byId("error").textContent = "";
+    getJson(path, { method: "POST", headers: { "X-Homelab": "1" } })
+      .then(function (data) { changes += 1; goingDown = false; applyPower(data); })
+      .catch(function () { byId("error").textContent = failure; });
+  }
+
+  byId("power").addEventListener("click", function () { byId("confirm").showModal(); });
+  byId("no").addEventListener("click", function () { byId("confirm").close(); });
+  byId("yes").addEventListener("click", function () {
+    byId("confirm").close();
+    order("/api/shutdown", "No se pudo apagar");
+  });
+  byId("abort").addEventListener("click", function () { order("/api/shutdown/cancel", "No se pudo cancelar"); });
+
+  loadStatus();
+  loadPower();
+  setInterval(loadStatus, 10000);
+  setInterval(loadPower, 5000);
+  setInterval(renderPower, 1000);
+})();
+</script>
+</body>
+</html>

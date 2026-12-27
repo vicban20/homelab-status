@@ -3,7 +3,8 @@ import re
 import unittest
 
 INDEX = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                     "homelab_status", "static", "index.html")
+                     "homelab_status", "static", "status.html")
+HOME = os.path.join(os.path.dirname(INDEX), "home.html")
 
 
 class IndexHtmlTests(unittest.TestCase):
@@ -37,6 +38,26 @@ class IndexHtmlTests(unittest.TestCase):
         self.assertIn('<html lang="es"', self.html)
         self.assertIn('charset="utf-8"', self.html.lower())
         self.assertIn("viewport", self.html)
+
+
+class HomeHtmlTests(unittest.TestCase):
+    def setUp(self):
+        with open(HOME, encoding="utf-8") as f:
+            self.html = f.read()
+
+    def test_home_safe_and_self_contained(self):
+        self.assertIsNone(re.search(r"https?://", self.html), "no debe cargar nada de fuera")
+        self.assertIsNone(re.search(r"\d+\.\d+\.\d+\.\d+", self.html.replace("<svg", "<x")), "sin IPs")
+        self.assertNotIn("innerHTML", self.html)
+        self.assertIn("textContent", self.html)
+
+    def test_home_has_tiles_and_texts(self):
+        for text in ("Mi homelab", ":2283", ":8096", ":3000", ":8090", "/estado", "Apagar PC",
+                     "¿Apagar el Mini PC?", "Cancelar apagado", "El PC se está apagando",
+                     "No se pudo apagar", "No se pudo cancelar", "X-Homelab", "location.hostname",
+                     "prefers-reduced-motion"):
+            with self.subTest(text=text):
+                self.assertIn(text, self.html)
 
 
 if __name__ == "__main__":
